@@ -52,6 +52,7 @@ function ns:InitGamepadInput()
         self.gamepad.focusActive = enabled
         ClearOverrideBindings(handler)
         if not enabled then
+            if self.PadFocusBtn then self.PadFocusBtn:SetActiveState(false) end
             if self.UpdateLauncherUI then self:UpdateLauncherUI() end
             return
         end
@@ -61,6 +62,7 @@ function ns:InitGamepadInput()
         SetOverrideBindingClick(handler, true, "PAD1", "QuestacularActivateBtn")
         SetOverrideBindingClick(handler, true, "PAD3", "QuestacularSkipBtn")
         SetOverrideBindingClick(handler, true, "PADRSHOULDER", "QuestacularNextBestBtn")
+        if self.PadFocusBtn then self.PadFocusBtn:SetActiveState(true) end
         if self.UpdateLauncherUI then self:UpdateLauncherUI() end
     end
 end
