@@ -16,7 +16,8 @@ function ns:InitGamepadInput()
     end
 
     makeProxy("QuestacularNavDownBtn", function()
-        ns.gamepad.selectedIndex = ns.gamepad.selectedIndex + 1
+        local count = (ns.visibleFlatRows and #ns.visibleFlatRows) or 1
+        ns.gamepad.selectedIndex = math.min(math.max(1, count), ns.gamepad.selectedIndex + 1)
         if ns.UpdateLauncherUI then ns:UpdateLauncherUI() end
     end)
 
@@ -43,6 +44,11 @@ function ns:InitGamepadInput()
     end)
 
     function ns:SetGamepadTrackerFocus(enabled)
+        if InCombatLockdown() then
+            self.pendingGamepadFocus = enabled
+            return
+        end
+
         self.gamepad.focusActive = enabled
         ClearOverrideBindings(handler)
         if not enabled then

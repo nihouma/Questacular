@@ -9,6 +9,17 @@ function ns:InitMapPins()
         glow    = "Interface\\Cooldown\\star4",
         ring    = "Interface\\COMMON\\Indicator-Yellow"
     }
+
+    if WorldMapFrame then
+        WorldMapFrame:HookScript("OnShow", function()
+            ns:UpdateMapPins()
+        end)
+        if WorldMapFrame.OnMapChanged then
+            hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
+                ns:UpdateMapPins()
+            end)
+        end
+    end
 end
 
 function ns:ApplyPinVisualStyle(pin, isActive)
@@ -46,11 +57,13 @@ function ns:UpdateMapPins()
         self:ApplyPinVisualStyle(pin, isActive)
 
         local w, h = canvas:GetWidth(), canvas:GetHeight()
-        pin:ClearAllPoints()
-        pin:SetPoint("CENTER", canvas, "TOPLEFT", (q.x or 0.5) * w, -(q.y or 0.5) * h)
-        pin:SetScript("OnClick", function()
-            ns:SetActiveWaypoint(q)
-        end)
-        pin:Show()
+        if w > 0 and h > 0 then
+            pin:ClearAllPoints()
+            pin:SetPoint("CENTER", canvas, "TOPLEFT", (q.x or 0.5) * w, -(q.y or 0.5) * h)
+            pin:SetScript("OnClick", function()
+                ns:SetActiveWaypoint(q)
+            end)
+            pin:Show()
+        end
     end
 end

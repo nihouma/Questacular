@@ -23,16 +23,22 @@ CoreFrame:RegisterEvent("ADDON_LOADED")
 CoreFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 CoreFrame:RegisterEvent("QUEST_LOG_UPDATE")
 CoreFrame:RegisterEvent("QUEST_WATCH_UPDATE")
+CoreFrame:RegisterEvent("QUESTLINE_UPDATE")
 CoreFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 CoreFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 function ns:HideDefaultTracker()
-    if ObjectiveTrackerFrame then
+    if ObjectiveTrackerFrame and not InCombatLockdown() then
         ObjectiveTrackerFrame:UnregisterAllEvents()
         ObjectiveTrackerFrame:Hide()
-        ObjectiveTrackerFrame:HookScript("OnShow", function(self)
-            self:Hide()
-        end)
+        if not self.trackerHiddenHooked then
+            self.trackerHiddenHooked = true
+            ObjectiveTrackerFrame:HookScript("OnShow", function(self)
+                if not InCombatLockdown() then
+                    self:Hide()
+                end
+            end)
+        end
     end
 end
 
@@ -62,6 +68,15 @@ function ns:RefreshQuestTiers()
     wipe(self.state.remainingQuests)
 
     local playerMapID = C_Map.GetBestMapForUnit("player")
+    local mapQuestCoords = {}
+    if playerMapID and C_QuestLog.GetQuestsOnMap then
+        for _, qInfo in ipairs(C_QuestLog.GetQuestsOnMap(playerMapID) or {}) do
+            if qInfo.questID and qInfo.x and qInfo.y then
+                mapQuestCoords[qInfo.questID] = { x = qInfo.x, y = qInfo.y }
+            end
+        end
+    end
+
     local numEntries = C_QuestLog.GetNumQuestLogEntries()
     local candidates = {}
 
@@ -75,9 +90,12 @@ function ns:RefreshQuestTiers()
 
             local x, y = 0.5, 0.5
             if playerMapID then
-                local ok, wx, wy = C_QuestLog.GetNextWaypointForMap(info.questID, playerMapID)
-                if ok and wx and wy then
+                local wx, wy = C_QuestLog.GetNextWaypointForMap(info.questID, playerMapID)
+                if wx and wy then
                     x, y = wx, wy
+                elseif mapQuestCoords[info.questID] then
+                    x = mapQuestCoords[info.questID].x
+                    y = mapQuestCoords[info.questID].y
                 end
             end
 
@@ -126,10 +144,11 @@ function ns:RefreshQuestTiers()
         local avail = C_QuestLine.GetAvailableQuestLines(playerMapID) or {}
         for idx, qLine in ipairs(avail) do
             if idx <= 3 then
+                local qid = qLine.questID or qLine.questLineID or (90000 + idx)
                 local yards, angle = self:GetDistanceAndAngleToCoords(playerMapID, qLine.x or 0.5, qLine.y or 0.5)
                 table.insert(self.state.nearestAvailable, {
-                    questID = qLine.questID or (90000 + idx),
-                    title = qLine.questName or "Available Quest",
+                    questID = qid,
+                    title = qLine.questName or qLine.questLineName or "Available Quest",
                     objective = "Available Quest Pickup",
                     areaInstruction = "Speak with quest giver at marked location to accept.",
                     notes = { "Level-appropriate quest detected nearby." },
@@ -139,7 +158,7 @@ function ns:RefreshQuestTiers()
                     yards = yards,
                     angle = angle,
                     isAvailablePickup = true,
-                    skipped = self.state.skippedIDs[qLine.questID] or false
+                    skipped = self.state.skippedIDs[qid] or false
                 })
             end
         end
@@ -165,7 +184,16 @@ CoreFrame:SetScript("OnEvent", function(_, event, arg1)
         if ns.InitLauncherFrame then ns:InitLauncherFrame() end
         if ns.InitMapPins then ns:InitMapPins() end
         if ns.InitGamepadInput then ns:InitGamepadInput() end
-    elseif event == "PLAYER_ENTERING_WORLD" or event == "QUEST_LOG_UPDATE" then
+    elseif event == "ADDON_LOADED" and arg1 == "Blizzard_ObjectiveTracker" then
+        ns:HideDefaultTracker()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        ns:HideDefaultTracker()
+        local mapID = C_Map.GetBestMapForUnit("player")
+        if mapID and C_QuestLine and C_QuestLine.RequestQuestLinesForMap then
+            C_QuestLine.RequestQuestLinesForMap(mapID)
+        end
+        ns:RefreshQuestTiers()
+    elseif event == "QUEST_LOG_UPDATE" or event == "QUESTLINE_UPDATE" then
         ns:RefreshQuestTiers()
     elseif event == "QUEST_WATCH_UPDATE" then
         ns:RefreshQuestTiers()
@@ -185,6 +213,11 @@ CoreFrame:SetScript("OnEvent", function(_, event, arg1)
             ns.state.collapsedTiers.nearestAvailable = false
             ns.state.collapsedTiers.remaining = false
             if ns.UpdateLauncherUI then ns:UpdateLauncherUI() end
+        end
+        if ns.pendingGamepadFocus ~= nil and ns.SetGamepadTrackerFocus then
+            local pending = ns.pendingGamepadFocus
+            ns.pendingGamepadFocus = nil
+            ns:SetGamepadTrackerFocus(pending)
         end
     end
 end)

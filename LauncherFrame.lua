@@ -53,7 +53,7 @@ function ns:InitLauncherFrame()
     end)
 
     local nextBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    nextBtn:SetSize(215, 24)
+    nextBtn:SetSize(136, 24)
     nextBtn:SetPoint("TOPLEFT", 10, -32)
     nextBtn:SetText("Next Best Action")
     nextBtn:SetScript("OnClick", function()
@@ -61,8 +61,8 @@ function ns:InitLauncherFrame()
     end)
 
     local skipBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    skipBtn:SetSize(88, 24)
-    skipBtn:SetPoint("LEFT", nextBtn, "RIGHT", 6, 0)
+    skipBtn:SetSize(52, 24)
+    skipBtn:SetPoint("LEFT", nextBtn, "RIGHT", 4, 0)
     skipBtn:SetText("Skip")
     skipBtn:SetScript("OnClick", function()
         if ns.state.activeQuest then
@@ -70,6 +70,33 @@ function ns:InitLauncherFrame()
             ns:RefreshQuestTiers()
             ns:TriggerNextBestAction()
         end
+    end)
+
+    local profileBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    profileBtn:SetSize(64, 24)
+    profileBtn:SetPoint("LEFT", skipBtn, "RIGHT", 4, 0)
+    profileBtn:SetText("Solo")
+    profileBtn:SetScript("OnClick", function(self)
+        ns.state.currentProfileIndex = (ns.state.currentProfileIndex % #ns.state.profiles) + 1
+        local pName = ns.state.profiles[ns.state.currentProfileIndex]
+        self:SetText(pName:match("^(%S+)") or pName)
+        ns:RefreshQuestTiers()
+    end)
+
+    local foldBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    foldBtn:SetSize(50, 24)
+    foldBtn:SetPoint("LEFT", profileBtn, "RIGHT", 4, 0)
+    foldBtn:SetText("Fold")
+    foldBtn:SetScript("OnClick", function(self)
+        local anyExpanded = not (ns.state.collapsedTiers.prime
+            and ns.state.collapsedTiers.nearestObjectives
+            and ns.state.collapsedTiers.nearestAvailable
+            and ns.state.collapsedTiers.remaining)
+        for k in pairs(ns.state.collapsedTiers) do
+            ns.state.collapsedTiers[k] = anyExpanded
+        end
+        self:SetText(anyExpanded and "Open" or "Fold")
+        ns:UpdateLauncherUI()
     end)
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")

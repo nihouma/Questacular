@@ -49,19 +49,26 @@ function ns:InitTomTomBridge()
     plate.Text:SetJustifyH("LEFT")
     plate.Text:SetWordWrap(true)
 
-    fb:SetScript("OnUpdate", function()
+    local elapsedAccum = 0
+    plate:SetScript("OnUpdate", function(_, elapsed)
+        elapsedAccum = elapsedAccum + elapsed
+        if elapsedAccum < 0.05 then return end
+        elapsedAccum = 0
+
         local q = ns.state.activeQuest
         if not q then return end
         local yards, targetAngle = ns:GetDistanceAndAngleToCoords(q.mapID, q.x, q.y)
-        local facing = GetPlayerFacing() or 0
-        fb.Tex:SetRotation(targetAngle - facing)
+
+        if fb:IsShown() then
+            local facing = GetPlayerFacing() or 0
+            fb.Tex:SetRotation(targetAngle - facing)
+            fb.DistText:SetText(yards <= 30 and "|cffffd100IN AREA|r" or (yards .. " yds"))
+        end
 
         if yards <= 30 then
-            fb.DistText:SetText("|cffffd100IN AREA|r")
             plate.Header:SetText("|cffffd100★ ARRIVED — DO THIS NOW|r")
             plate:SetBackdropBorderColor(1.0, 0.82, 0.0, 1)
         else
-            fb.DistText:SetText(yards .. " yds")
             plate.Header:SetText("|cffc9973eEN ROUTE (" .. yards .. " yds)|r")
             plate:SetBackdropBorderColor(0.45, 0.36, 0.24, 1)
         end
@@ -82,7 +89,7 @@ function ns:SetActiveWaypoint(quest)
 
     if useTomTom then
         self.FallbackArrow:Hide()
-        if activeTomTomUID then
+        if activeTomTomUID and TomTom.RemoveWaypoint then
             TomTom:RemoveWaypoint(activeTomTomUID)
         end
         activeTomTomUID = TomTom:AddWaypoint(quest.mapID, quest.x, quest.y, {
@@ -95,6 +102,11 @@ function ns:SetActiveWaypoint(quest)
         if TomTomCrazyArrow then
             self.SubtextPlate:ClearAllPoints()
             self.SubtextPlate:SetPoint("TOP", TomTomCrazyArrow, "BOTTOM", 0, -6)
+            self.SubtextPlate:Show()
+        else
+            self.FallbackArrow:Show()
+            self.SubtextPlate:ClearAllPoints()
+            self.SubtextPlate:SetPoint("TOP", self.FallbackArrow, "BOTTOM", 0, -6)
             self.SubtextPlate:Show()
         end
     else

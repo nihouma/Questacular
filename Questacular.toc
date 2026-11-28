@@ -1,8 +1,8 @@
-## Interface: 110002
+## Interface: 16001
 ## Title: |cffffd100Questacular|r Quest Tracker & Launcher
 ## Notes: Tiered quest tracker, Top Launcher, subtle map pins, gamepad support, and TomTom objective subtext.
 ## Author: Custom Build
-## Version: 1.0.0
+## Version: 1.0.1
 ## SavedVariables: QuestacularDB
 ## OptionalDeps: TomTom
 

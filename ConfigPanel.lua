@@ -9,6 +9,23 @@ ns.defaults = {
     inputMode = "auto"
 }
 
+local function CreateOptionCheckbox(parent, anchor, offsetY, labelText, initialChecked, onClick)
+    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    check:SetSize(24, 24)
+    check:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, offsetY)
+    check:SetChecked(initialChecked)
+
+    local label = check:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", check, "RIGHT", 6, 0)
+    label:SetText(labelText)
+    check.Label = label
+
+    check:SetScript("OnClick", function(self)
+        onClick(self:GetChecked())
+    end)
+    return check
+end
+
 function ns:InitConfigPanel()
     local panel = CreateFrame("Frame", "QuestacularConfigPanel", UIParent)
     panel.name = "Questacular"
@@ -22,7 +39,7 @@ function ns:InitConfigPanel()
     subtitle:SetText("Customize map pin opacity/style, directional arrow engine, and smart automation.")
 
     local pinStyleBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    pinStyleBtn:SetSize(240, 26)
+    pinStyleBtn:SetSize(260, 26)
     pinStyleBtn:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -20)
 
     local styles = { "mist", "diffuse", "glow", "ring" }
@@ -44,9 +61,37 @@ function ns:InitConfigPanel()
         if ns.UpdateMapPins then ns:UpdateMapPins() end
     end)
 
+    local alphaLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    alphaLabel:SetPoint("TOPLEFT", pinStyleBtn, "BOTTOMLEFT", 0, -14)
+    local function refreshAlphaLabel()
+        local pct = math.floor(((QuestacularDB.pinAlpha or 0.45) * 100) + 0.5)
+        alphaLabel:SetText("Map Pin Opacity: " .. pct .. "%")
+    end
+    refreshAlphaLabel()
+
+    local alphaDown = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    alphaDown:SetSize(28, 22)
+    alphaDown:SetPoint("LEFT", alphaLabel, "RIGHT", 12, 0)
+    alphaDown:SetText("-")
+    alphaDown:SetScript("OnClick", function()
+        QuestacularDB.pinAlpha = math.max(0.15, (QuestacularDB.pinAlpha or 0.45) - 0.1)
+        refreshAlphaLabel()
+        if ns.UpdateMapPins then ns:UpdateMapPins() end
+    end)
+
+    local alphaUp = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    alphaUp:SetSize(28, 22)
+    alphaUp:SetPoint("LEFT", alphaDown, "RIGHT", 6, 0)
+    alphaUp:SetText("+")
+    alphaUp:SetScript("OnClick", function()
+        QuestacularDB.pinAlpha = math.min(1.0, (QuestacularDB.pinAlpha or 0.45) + 0.1)
+        refreshAlphaLabel()
+        if ns.UpdateMapPins then ns:UpdateMapPins() end
+    end)
+
     local arrowBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    arrowBtn:SetSize(240, 26)
-    arrowBtn:SetPoint("TOPLEFT", pinStyleBtn, "BOTTOMLEFT", 0, -12)
+    arrowBtn:SetSize(260, 26)
+    arrowBtn:SetPoint("TOPLEFT", alphaLabel, "BOTTOMLEFT", 0, -14)
     local function refreshArrowLabel()
         arrowBtn:SetText(QuestacularDB.arrowEngine == "auto"
             and "Arrow Engine: Auto (TomTom + Fallback)"
@@ -61,21 +106,23 @@ function ns:InitConfigPanel()
         end
     end)
 
-    local autoAdvCheck = CreateFrame("CheckButton", nil, panel, "InterfaceOptionsCheckButtonTemplate")
-    autoAdvCheck:SetPoint("TOPLEFT", arrowBtn, "BOTTOMLEFT", 0, -16)
-    autoAdvCheck.Text:SetText("Auto-advance waypoint when active step completes")
-    autoAdvCheck:SetChecked(QuestacularDB.autoAdvance)
-    autoAdvCheck:SetScript("OnClick", function(self)
-        QuestacularDB.autoAdvance = self:GetChecked()
-    end)
+    local autoAdvCheck = CreateOptionCheckbox(
+        panel, arrowBtn, -16,
+        "Auto-advance waypoint when active step completes",
+        QuestacularDB.autoAdvance,
+        function(checked)
+            QuestacularDB.autoAdvance = checked
+        end
+    )
 
-    local combatCheck = CreateFrame("CheckButton", nil, panel, "InterfaceOptionsCheckButtonTemplate")
-    combatCheck:SetPoint("TOPLEFT", autoAdvCheck, "BOTTOMLEFT", 0, -8)
-    combatCheck.Text:SetText("Auto-collapse lower tiers in combat")
-    combatCheck:SetChecked(QuestacularDB.combatAutoCollapse)
-    combatCheck:SetScript("OnClick", function(self)
-        QuestacularDB.combatAutoCollapse = self:GetChecked()
-    end)
+    CreateOptionCheckbox(
+        panel, autoAdvCheck, -8,
+        "Auto-collapse lower tiers in combat",
+        QuestacularDB.combatAutoCollapse,
+        function(checked)
+            QuestacularDB.combatAutoCollapse = checked
+        end
+    )
 
     if Settings and Settings.RegisterCanvasLayoutCategory then
         local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
